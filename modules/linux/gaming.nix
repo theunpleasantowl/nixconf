@@ -27,14 +27,16 @@ in
       dedicatedServer.openFirewall = true;
       localNetworkGameTransfers.openFirewall = true;
       protontricks.enable = true;
-      extraCompatPackages = with pkgs; [ proton-ge-bin ];
+      extraCompatPackages = with pkgs; [
+        proton-ge-bin
+      ];
     };
 
-    programs.gamemode.enable = lib.mkDefault pkgs.stdenv.isLinux;
+    programs.gamemode.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isLinux;
 
     environment.systemPackages =
       with pkgs;
-      lib.optionals pkgs.stdenv.isLinux [
+      lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         mangohud
         steam-run
       ];

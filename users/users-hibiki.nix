@@ -28,12 +28,18 @@ in
 
   home-manager = {
     backupFileExtension = "backup";
+    overwriteBackup = true;
     extraSpecialArgs = {
       inherit inputs system username;
       isStandalone = false;
     };
 
-    sharedModules = [ inputs.sops-nix.homeModules.sops ] ++ lib.optional (!config.stylix.enable) {
+    sharedModules = [
+      ../home-manager/modules/shared/programs/sidra.nix
+      inputs.sops-nix.homeModules.sops
+      inputs.nix-craftapps.homeManagerModules.default
+    ]
+    ++ lib.optional (!config.stylix.enable) {
       imports = [ inputs.stylix.homeModules.stylix ];
       stylix.base16Scheme = "${pkgs.base16-schemes}/share/themes/katy.yaml";
     };

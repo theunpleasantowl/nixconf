@@ -141,67 +141,60 @@ let
     ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ decoration = { screen_shader = $shader_lua } })"
   '';
 
-  newbeeOcr = import ../../../../../packages/newbee-ocr-nix { inherit pkgs; };
-  ocrRegion = pkgs.writeShellScriptBin "ocr-region" ''
-    set -euo pipefail
+  # rapidocr auto-detects the script, so there is no language prompt and no
+  # output parsing to do. Its CLI only prints a Python repr, hence the wrapper.
+  rapidOcr = pkgs.python3.withPackages (ps: [ ps.rapidocr ]);
+  ocrScript = pkgs.writeShellApplication {
+    name = "ocr-run";
+    runtimeInputs = [
+      rapidOcr
+      pkgs.coreutils
+      pkgs.grim
+      pkgs.hyprpicker
+      pkgs.procps
+      pkgs.slurp
+      pkgs.wl-clipboard
+    ];
+    text = ''
+      set -euo pipefail
 
-    language="''${1:-chinese}"
-    image="$(${pkgs.coreutils}/bin/mktemp --suffix=.png)"
-    text="$(${pkgs.coreutils}/bin/mktemp)"
-    freeze_pid=""
-    cleanup() {
-      [ -z "$freeze_pid" ] || ${pkgs.procps}/bin/pkill -P "$freeze_pid" 2>/dev/null || true
-      [ -z "$freeze_pid" ] || ${pkgs.coreutils}/bin/kill "$freeze_pid" 2>/dev/null || true
-      ${pkgs.coreutils}/bin/rm -f "$image" "$text"
-    }
-    trap cleanup EXIT
+      workdir="$(mktemp -d)"
+      image="$workdir/capture.png"
+      script="$workdir/ocr.py"
+      freeze_pid=""
+      cleanup() {
+        if [ -n "$freeze_pid" ]; then
+          pkill -P "$freeze_pid" 2>/dev/null || true
+          kill "$freeze_pid" 2>/dev/null || true
+        fi
+        rm -rf "$workdir"
+      }
+      trap cleanup EXIT
 
-    ${lib.getExe pkgs.hyprpicker} -r -z &
-    freeze_pid="$!"
-    ${pkgs.coreutils}/bin/sleep 0.2
+      cat > "$script" <<'PY'
+      import sys
+      from rapidocr import RapidOCR
 
-    geometry="$(${lib.getExe pkgs.slurp} || true)"
-    [ -n "$geometry" ] || exit 0
+      result = RapidOCR()(sys.argv[1])
+      if result and result.txts:
+          print("\n".join(result.txts))
+      PY
 
-    ${lib.getExe pkgs.grim} -g "$geometry" "$image"
+      hyprpicker -r -z &
+      freeze_pid="$!"
+      sleep 0.2
 
-    ${lib.getExe newbeeOcr} recognize --language "$language" --precision fast --format text "$image" \
-      | ${pkgs.gawk}/bin/awk 'match($0, /^\[[0-9]+\] (.*) \([0-9.]+%\)$/, line) { print line[1] }' \
-      > "$text"
+      geometry="$(slurp || true)"
+      [ -n "$geometry" ] || exit 0
 
-    ${pkgs.wl-clipboard}/bin/wl-copy < "$text"
-  '';
-  ocrLanguage = pkgs.writeShellScriptBin "ocr-language" ''
-    set -euo pipefail
+      grim -g "$geometry" "$image"
 
-    language="$(printf 'english|japanese' | ${lib.getExe noctaliaDmenu} --prompt 'OCR language' --separator '|' || true)"
-    [ -n "$language" ] || exit 0
+      python3 "$script" "$image" > "$workdir/text"
 
-    image="$(${pkgs.coreutils}/bin/mktemp --suffix=.png)"
-    text="$(${pkgs.coreutils}/bin/mktemp)"
-    freeze_pid=""
-    cleanup() {
-      [ -z "$freeze_pid" ] || ${pkgs.procps}/bin/pkill -P "$freeze_pid" 2>/dev/null || true
-      [ -z "$freeze_pid" ] || ${pkgs.coreutils}/bin/kill "$freeze_pid" 2>/dev/null || true
-      ${pkgs.coreutils}/bin/rm -f "$image" "$text"
-    }
-    trap cleanup EXIT
-
-    ${lib.getExe pkgs.hyprpicker} -r -z &
-    freeze_pid="$!"
-    ${pkgs.coreutils}/bin/sleep 0.2
-
-    geometry="$(${lib.getExe pkgs.slurp} || true)"
-    [ -n "$geometry" ] || exit 0
-
-    ${lib.getExe pkgs.grim} -g "$geometry" "$image"
-
-    ${lib.getExe newbeeOcr} recognize --language "$language" --precision fast --format text "$image" \
-      | ${pkgs.gawk}/bin/awk 'match($0, /^\[[0-9]+\] (.*) \([0-9.]+%\)$/, line) { print line[1] }' \
-      > "$text"
-
-    ${pkgs.wl-clipboard}/bin/wl-copy < "$text"
-  '';
+      [ -s "$workdir/text" ] || exit 0
+      wl-copy < "$workdir/text"
+    '';
+  };
 
 in
 {
@@ -260,7 +253,7 @@ in
 
           misc = {
             disable_splash_rendering = true;
-            force_default_wallpaper = 3;
+            force_default_wallpaper = 2;
           };
         }
         (lib.mkIf useStylix {
@@ -361,9 +354,11 @@ in
         blur_popups = true;
       };
 
-      on = onStart [
-        "noctalia"
-        "${lib.getExe pkgs.keepassxc}"
+      on = [
+        (onStart [
+          "noctalia"
+          "${lib.getExe pkgs.keepassxc}"
+        ])
       ];
 
       bind = [
@@ -445,24 +440,24 @@ in
         (mkBind "SUPER + mouse_up" (workspace "e-1"))
 
         # Core Noctalia binds
-        (mkBind "ALT + SPACE" (exec "noctalia msg panel-toggle launcher"))
-        (mkBind "SUPER + S" (exec "noctalia msg panel-toggle control-center"))
-        (mkBind "SUPER + D" (exec "noctalia msg panel-toggle control-center calendar"))
-        (mkBind "SUPER + comma" (exec "noctalia msg settings-toggle"))
-        (mkBind "SUPER + SHIFT + V" (exec "noctalia msg panel-toggle clipboard"))
-        (mkBind "SUPER + period" (exec "noctalia msg panel-toggle launcher \"/emo \""))
-        (mkBind "SUPER + F1" (exec "noctalia msg plugin hibiki/hyprland-visuals:panel all toggle"))
+        (mkBind "ALT + SPACE" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle launcher"))
+        (mkBind "SUPER + S" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle control-center"))
+        (mkBind "SUPER + D" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle control-center calendar"))
+        (mkBind "SUPER + comma" (exec "${lib.getExe pkgs.noctalia} msg settings-toggle"))
+        (mkBind "SUPER + SHIFT + V" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle clipboard"))
+        (mkBind "SUPER + period" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle launcher \"/emo \""))
+        (mkBind "SUPER + F1" (exec "${lib.getExe pkgs.noctalia} msg plugin hibiki/hyprland-visuals:panel all toggle"))
 
         # Volume/media controls - using wireplumber for better Wayland support
-        (mkBindWith "XF86AudioRaiseVolume" (exec "noctalia msg volume-up") {
+        (mkBindWith "XF86AudioRaiseVolume" (exec "${lib.getExe pkgs.noctalia} msg volume-up") {
           locked = true;
           repeating = true;
         })
-        (mkBindWith "XF86AudioLowerVolume" (exec "noctalia msg volume-down") {
+        (mkBindWith "XF86AudioLowerVolume" (exec "${lib.getExe pkgs.noctalia} msg volume-down") {
           locked = true;
           repeating = true;
         })
-        (mkBindWith "XF86AudioMute" (exec "noctalia msg volume-mute") {
+        (mkBindWith "XF86AudioMute" (exec "${lib.getExe pkgs.noctalia} msg volume-mute") {
           locked = true;
           repeating = true;
         })
@@ -473,26 +468,26 @@ in
             repeating = true;
           }
         )
-        (mkBindWith "XF86AudioPlay" (exec "${lib.getExe pkgs.playerctl} play-pause") { locked = true; })
-        (mkBindWith "XF86AudioPause" (exec "${lib.getExe pkgs.playerctl} play-pause") { locked = true; })
-        (mkBindWith "XF86AudioNext" (exec "${lib.getExe pkgs.playerctl} next") { locked = true; })
-        (mkBindWith "XF86AudioPrev" (exec "${lib.getExe pkgs.playerctl} previous") { locked = true; })
+        (mkBindWith "XF86AudioPlay" (exec "${lib.getExe pkgs.noctalia} msg media toggle") { locked = true; })
+        (mkBindWith "XF86AudioPause" (exec "${lib.getExe pkgs.noctalia} msg media toggle") { locked = true; })
+        (mkBindWith "XF86AudioNext" (exec "${lib.getExe pkgs.noctalia} msg media next") { locked = true; })
+        (mkBindWith "XF86AudioPrev" (exec "${lib.getExe pkgs.noctalia} msg media previous") { locked = true; })
 
         # Brightness controls
-        (mkBindWith "XF86MonBrightnessUp" (exec "noctalia msg brightness-up") {
+        (mkBindWith "XF86MonBrightnessUp" (exec "${lib.getExe pkgs.noctalia} msg brightness-up") {
           locked = true;
           repeating = true;
         })
-        (mkBindWith "XF86MonBrightnessDown" (exec "noctalia msg brightness-down") {
+        (mkBindWith "XF86MonBrightnessDown" (exec "${lib.getExe pkgs.noctalia} msg brightness-down") {
           locked = true;
           repeating = true;
         })
 
         # Lock screen
-        (mkBind "CONTROL + ALT + Q" (exec "noctalia msg session lock"))
+        (mkBind "CONTROL + ALT + Q" (exec "${lib.getExe pkgs.noctalia} msg session lock"))
 
         # Power menu
-        (mkBind "CONTROL + ALT + DELETE" (exec "noctalia msg panel-toggle session"))
+        (mkBind "CONTROL + ALT + DELETE" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle session"))
         #"CONTROLALT, DELETE, exec, ${lib.getExe pkgs.wlogout}"
 
         # Screenshots
@@ -505,18 +500,18 @@ in
         (mkBind "SUPER + SHIFT + S" (
           exec "${lib.getExe pkgs.hyprshot} --output ~/Pictures/Screenshots --freeze --mode region"
         ))
-        (mkBind "SUPER + SHIFT + T" (exec "${lib.getExe ocrLanguage}"))
+        (mkBind "SUPER + SHIFT + T" (exec "${lib.getExe ocrScript}"))
 
         # Color picker
         (mkBind "SUPER + SHIFT + C" (exec "${lib.getExe pkgs.hyprpicker} --autocopy"))
 
         # Notification center toggle
-        (mkBind "SUPER + N" (exec "noctalia msg panel-toggle control-center notifications"))
-        (mkBind "SUPER + SHIFT + A" (exec "noctalia msg plugin hibiki/companions:companions all toggle"))
+        (mkBind "SUPER + N" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle control-center notifications"))
+        (mkBind "SUPER + SHIFT + A" (exec "${lib.getExe pkgs.noctalia} msg plugin hibiki/companions:companions all toggle"))
 
         # Misc Shortcuts
-        (mkBind "SUPER + W" (exec "noctalia msg panel-toggle wallpaper"))
-        (mkBind "SUPER + SHIFT + W" (exec "noctalia msg panel-toggle noctalia/mpvpaper:picker"))
+        (mkBind "SUPER + W" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle wallpaper"))
+        (mkBind "SUPER + SHIFT + W" (exec "${lib.getExe pkgs.noctalia} msg panel-toggle noctalia/mpvpaper:picker"))
 
         # Applications
         (mkBind "SUPER + Q" (exec "${lib.getExe pkgs.wezterm}"))
@@ -527,7 +522,7 @@ in
         # Mouse and lid switch bindings
         (mkBindWith "SUPER + mouse:272" "hl.dsp.window.drag()" { mouse = true; })
         (mkBindWith "SUPER + mouse:273" "hl.dsp.window.resize()" { mouse = true; })
-        (mkBindWith "switch:on:Lid Switch" (exec "noctalia msg session lock-and-suspend") {
+        (mkBindWith "switch:on:Lid Switch" (exec "${lib.getExe pkgs.noctalia} msg session lock-and-suspend") {
           locked = true;
         })
       ];

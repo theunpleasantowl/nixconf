@@ -70,8 +70,8 @@
 
     joplin-desktop = {
       enable = true;
-      sync.target = "file-system";
-      extraConfig = {
+      settings = {
+        "sync.target" = 2;
         "editor.keyboardMode" = "vim";
         "sync.2.path" = "${config.home.homeDirectory}/Nextcloud/Joplin";
       };
@@ -83,6 +83,8 @@
         checkUpdates = false;
         discordBranch = "stable";
         hardwareAcceleration = true;
+        hardwareVideoAcceleration = true;
+        arRPC = true;
         autoStartMinimized = true;
         clickTrayToShowHide = true;
         minimizeToTray = true;
@@ -94,6 +96,8 @@
         transparent = true;
         useQuickCss = true;
         plugins = {
+          AddAttachments.enabled = true;
+          BetterSearch.enabled = true;
           ClearURLs.enabled = true;
           Experiments.enabled = true;
           ExpressionCloner.enabled = true;
@@ -117,6 +121,7 @@
   home.packages = with pkgs; [
     ferdium
     thunderbird
+    nextcloud-client
   ];
 
   services.nextcloud-client.enable = true;

@@ -13,7 +13,7 @@ let
 
   # Use stdenv for everything else (the modern, non-deprecated approach).
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
-  isQemu = (osConfig.networking.hostName or "") == "qemu";
+
 in
 {
   imports = [
@@ -29,11 +29,6 @@ in
 
   nixpkgs.config = {
     allowUnfree = true;
-    # TODO: Remove me
-    permittedInsecurePackages = [
-      "pnpm-10.29.2"
-    ];
-    ###
   };
 
   home.packages =
@@ -52,13 +47,14 @@ in
       nix-index
       stow
       sops
-      inputs.sidra.packages.${pkgs.system}.default
+      inputs.sidra.packages.${pkgs.stdenv.hostPlatform.system}.default
       yq-go
       yt-dlp
       weechat
       nethack
     ]
-    ++ lib.optionals (pkgs.stdenv.isLinux) [
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+      songrec
       ethtool
       strace
       iftop
@@ -69,6 +65,9 @@ in
       sysstat
       usbutils
       pciutils
+    ]
+    ++ lib.optionals (isLinux && (osConfig.networking.hostName or null) == "neptune") [
+      lmstudio
     ];
 
   features = {
@@ -76,6 +75,7 @@ in
   }
   // lib.optionalAttrs isLinux {
     ide.enable = true;
+    hydrus.enable = (osConfig.networking.hostName or null) == "neptune";
     gaming = {
       enable = true;
       retroarch = true;

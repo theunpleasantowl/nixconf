@@ -2,7 +2,8 @@
   description = "NixOS Configuration";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -12,7 +13,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      url = "github:nix-community/stylix";
+      url = "github:theunpleasantowl/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixvim = {
@@ -27,11 +28,18 @@
       url = "github:wimpysworld/sidra";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-craftapps = {
+      url = "github:olafkfreund/nix-craftapps";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
   outputs =
     { self, ... }@inputs:
     let
       confLib = import ./lib { inherit inputs; };
+      unstableInputs = inputs // {
+        nixpkgs = inputs.nixpkgs-unstable;
+      };
       linuxHostNames = [
         "neptune"
         "wsl"
@@ -45,10 +53,25 @@
         names = linuxHostNames;
       };
 
+      # Use `.#nixosConfigurationsUnstable.<host>` to build or switch a host
+      # entirely on nixos-unstable. Normal configurations remain on 26.11.
+      nixosConfigurationsUnstable = confLib.makeLinuxHosts {
+        names = linuxHostNames;
+        flakeInputs = unstableInputs;
+      };
+
+      checks.${confLib.systemLinux} =
+        builtins.mapAttrs (_: host: host.config.system.build.toplevel) self.nixosConfigurations
+        // builtins.listToAttrs (
+          map (hostName: {
+            name = "home-hibiki-${hostName}";
+            value = self.homeConfigurations."hibiki@${hostName}".activationPackage;
+          }) linuxHostNames
+        );
+
+      checks.${confLib.systemDarwin}.home-icarus = self.homeConfigurations.icarus.activationPackage;
+
       packages.${confLib.systemLinux} = {
-        newbee-ocr = import ./packages/newbee-ocr-nix {
-          pkgs = import inputs.nixpkgs { system = confLib.systemLinux; };
-        };
         wsl = self.nixosConfigurations.wsl.config.system.build.tarballBuilder;
       };
 

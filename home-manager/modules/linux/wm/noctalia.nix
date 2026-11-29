@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -8,6 +9,10 @@
     enable = true;
 
     settings = {
+      audio = {
+        enable_sounds = false;
+      };
+
       shell = {
         lang = "en";
         telemetry_enabled = false;
@@ -30,6 +35,45 @@
           pipe_to_command = true;
           pipe_command = ''gradia "$NOCTALIA_SCREENSHOT_PATH"'';
           copy_to_clipboard = false;
+        };
+
+        mpris = {
+          blacklist = [
+            "ferdium"
+            "firefox"
+          ];
+        };
+
+        session = {
+          actions = [
+            {
+              action = "lock";
+              shortcut = "1";
+            }
+            {
+              action = "logout";
+              shortcut = "2";
+            }
+            {
+              action = "lock_and_suspend";
+              shortcut = "3";
+            }
+            {
+              action = "command";
+              label = "Hibernate";
+              glyph = "snowflake";
+              command = "systemctl hibernate";
+              shortcut = "4";
+            }
+            {
+              action = "reboot";
+              shortcut = "5";
+            }
+            {
+              action = "shutdown";
+              shortcut = "6";
+            }
+          ];
         };
       };
 
@@ -187,7 +231,9 @@
 
       wallpaper = {
         enabled = true;
-        transition = [ "wipe" ];
+        directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+        default.path = lib.mkForce "${config.home.homeDirectory}/Pictures/Wallpapers/Regular Wallpapers/1507396364426.jpg";
+        transition = [ "fade" ];
         transition_duration = 500;
         edge_smoothness = 0;
         automation = {
@@ -195,70 +241,27 @@
         };
       };
 
-      lockscreen_widgets = {
-        enabled = false;
-        widget_order = [
-          "lockscreen-login-box@DP-4"
-          "lockscreen-login-box@DP-3"
-        ];
-
-        widget = {
-          "lockscreen-login-box@DP-3" = {
-            type = "login_box";
-            output = "DP-3";
-            cx = 1280.0;
-            cy = 1321.0;
-            box_width = 400.0;
-            box_height = 70.0;
-            rotation = 0.0;
-
-            settings = {
-              background_color = "surface_variant";
-              background_opacity = 0.88;
-              background_radius = 12.0;
-              input_opacity = 1.0;
-              input_radius = 6.0;
-              show_caps_lock = true;
-              show_keyboard_layout = true;
-              show_login_button = true;
-            };
-          };
-
-          "lockscreen-login-box@DP-4" = {
-            type = "login_box";
-            output = "DP-4";
-            cx = 1280.0;
-            cy = 1321.0;
-            box_width = 400.0;
-            box_height = 70.0;
-            rotation = 0.0;
-
-            settings = {
-              background_color = "surface_variant";
-              background_opacity = 0.88;
-              background_radius = 12.0;
-              input_opacity = 1.0;
-              input_radius = 6.0;
-              show_caps_lock = true;
-              show_keyboard_layout = true;
-              show_login_button = true;
-            };
-          };
-        };
+      lockscreen = {
+        enabled = true;
+        grace_period_seconds = 2;
+        lock_before_suspend = true;
+        transition = [ "zoom" ];
       };
 
       plugin_settings."noctalia/mpvpaper" = {
-        video_directory = "~/Videos/Wallpapers";
+        video_directory = "~/Pictures/Wallpapers/Video Wallpapers";
       };
 
       plugins = {
-        enabled = [
-          "noctalia/mpvpaper"
-          "noctalia/screen_recorder"
-        ];
+        enabled = [ "noctalia/mpvpaper" ];
         auto_update = "all";
 
         source = [
+          {
+            name = "local-plugins";
+            kind = "path";
+            location = "${./noctalia-plugins-v5}";
+          }
           {
             name = "official-plugins";
             kind = "git";

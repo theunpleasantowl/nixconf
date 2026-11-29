@@ -13,6 +13,8 @@ let
 
   importModuleSiblings =
     dir:
+    # Every sibling .nix file and directory with a default.nix is imported.
+    # Keep opt-in modules outside these directories or gate them with mkIf.
     with builtins;
     let
       entries = readDir dir;
@@ -37,6 +39,7 @@ let
     flakeInputs.home-manager.nixosModules.home-manager
     flakeInputs.sops-nix.nixosModules.sops
     flakeInputs.stylix.nixosModules.stylix
+    flakeInputs.nix-craftapps.nixosModules.default
   ];
 
   linuxModules = [
@@ -55,6 +58,10 @@ let
       specialArgs = {
         inputs = flakeInputs;
         inherit system;
+        unstablePkgs = import flakeInputs.nixpkgs-unstable {
+          inherit system;
+          config.allowUnfree = true;
+        };
       };
     };
 
@@ -85,7 +92,9 @@ let
 
   homeModules = flakeInputs: [
     flakeInputs.stylix.homeModules.stylix
+    ../home-manager/modules/shared/programs/sidra.nix
     flakeInputs.sops-nix.homeModules.sops
+    flakeInputs.nix-craftapps.homeManagerModules.default
     ../home-manager/users/hibiki
   ];
 
@@ -103,6 +112,10 @@ let
       extraSpecialArgs = {
         inputs = flakeInputs;
         inherit system username isStandalone;
+        unstablePkgs = import flakeInputs.nixpkgs-unstable {
+          inherit system;
+          config.allowUnfree = true;
+        };
       }
       // flakeInputs.nixpkgs.lib.optionalAttrs (osConfig != null) {
         inherit osConfig;
