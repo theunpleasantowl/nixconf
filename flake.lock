@@ -217,26 +217,6 @@
         "type": "github"
       }
     },
-    "nix-craftapps": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796361847,
-        "narHash": "sha256-PvLD5oqsnWZX2CFbwWCfmAyC8QA6lSAqNluZjeUALo4=",
-        "owner": "olafkfreund",
-        "repo": "nix-craftapps",
-        "rev": "2ca8afee050b2d9a86b4ff0c81cf973823d5a914",
-        "type": "github"
-      },
-      "original": {
-        "owner": "olafkfreund",
-        "repo": "nix-craftapps",
-        "type": "github"
-      }
-    },
     "nixos-wsl": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -378,7 +358,6 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "nix-craftapps": "nix-craftapps",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",

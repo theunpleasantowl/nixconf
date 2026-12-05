@@ -1,5 +1,3 @@
-# ArtCraft apps (https://github.com/olafkfreund/nix-craftapps)
-#
 # The apps are storytold's clean-room takes on familiar creative tools:
 #   photocraft  -> Photoshop
 #   filmcraft   -> Premiere Pro
@@ -7,18 +5,19 @@
 #   gridcraft   -> Excel
 #   deckcraft   -> PowerPoint
 #   soundcraft  -> Pro Tools
-{ ... }:
+{ lib, pkgs, ... }:
 {
-  programs.craftapps = {
-    enable = true;
-
-    apps = {
-      photocraft.enable = true;
-      filmcraft.enable = true;
-      wordcraft.enable = true;
-      gridcraft.enable = true;
-      deckcraft.enable = true;
-      soundcraft.enable = true;
-    };
-  };
+  home.packages =
+    with pkgs;
+    [
+      photocraft
+      filmcraft
+      wordcraft
+      gridcraft
+      deckcraft
+    ]
+    # nixpkgs' soundcraft unconditionally depends on Linux-only ALSA/X11 libraries.
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+      soundcraft
+    ];
 }
