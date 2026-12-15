@@ -11,7 +11,11 @@
 
   # Bootloader
   boot.loader.limine.enable = true;
-  boot.loader.limine.secureBoot.enable = true;
+  boot.loader.limine.secureBoot = {
+    enable = true;
+    autoGenerateKeys = true;
+    autoEnrollKeys.enable = true;
+  };
   boot.loader.efi.canTouchEfiVariables = true;
   boot.initrd.availableKernelModules = [
     "xhci_pci"

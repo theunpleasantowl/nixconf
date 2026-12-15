@@ -8,7 +8,9 @@
 let
   # Extend nixvim with Stylix theming
   nixvim-package = inputs.nixvim.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  hasStylixNixvim = pkgs.stdenv.hostPlatform.isLinux;
+  hasStylixNixvim =
+    pkgs.stdenv.hostPlatform.isLinux
+    && (config.stylix.enable or false);
   selectedNixvim =
     if hasStylixNixvim then
       nixvim-package.extend config.stylix.targets.nixvim.exportedModule
