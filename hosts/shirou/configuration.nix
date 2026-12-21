@@ -42,6 +42,7 @@
       bluetooth.enable = true;
       fwupd.enable = true;
       wifi.enable = true;
+      webcam.enable = true;
 
       desktop = {
         gnome.enable = true;
