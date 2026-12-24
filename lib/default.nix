@@ -93,6 +93,7 @@ let
     flakeInputs.stylix.homeModules.stylix
     ../home-manager/modules/shared/programs/sidra.nix
     flakeInputs.sops-nix.homeModules.sops
+    flakeInputs.hermes-agent.homeManagerModules.default
     ../home-manager/users/hibiki
   ];
 

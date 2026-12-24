@@ -61,7 +61,7 @@ in
             {
               name = "Steam Big Picture";
               cmd = "${pkgs.gamescope}/bin/gamescope -f -W 2560 -H 1440 -- \
-                 ${pkgs.steam}/bin/steam -bigpicture";
+                 ${config.programs.steam.package}/bin/steam -bigpicture";
             }
 
             # RetroArch fullscreen

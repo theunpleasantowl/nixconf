@@ -18,6 +18,12 @@
       "ircbouncer/address" = { };
       "ircbouncer/username" = { };
       "ircbouncer/password" = { };
+      "hermes/endpoint" = { };
+      "hermes/session_token" = { };
+      "hermes/env" = { };
+      "hermes/gateway_connections" = {
+        path = "${config.home.homeDirectory}/.hermes/gateway-connections.json";
+      };
     };
   };
 }

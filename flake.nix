@@ -28,6 +28,9 @@
       url = "github:wimpysworld/sidra";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep its own nixpkgs pin: it patches patchelf 0.19.2, which breaks on
+    # the older patchelf in nixos-26.11.
+    hermes-agent.url = "github:NousResearch/hermes-agent";
   };
   outputs =
     { self, ... }@inputs:
