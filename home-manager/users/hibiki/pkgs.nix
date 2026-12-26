@@ -7,6 +7,19 @@
   ...
 }:
 let
+  sidraSource = pkgs.writeText "sidra-linux.nix" (
+    builtins.replaceStrings
+      [ "sha256-K5ZRChpW6Slk39IX4vo4wGqd0D+tAWfgN0nSr+BFQK4=" ]
+      [ "sha256-IziE9W956rVwmXU73qECzgZH/pJyqT4XHEkKv3KBi+0=" ]
+      (builtins.readFile "${inputs.sidra}/nix/linux.nix")
+  );
+  sidraPackage =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      pkgs.callPackage sidraSource {
+        version = (builtins.fromJSON (builtins.readFile "${inputs.sidra}/package.json")).version;
+      }
+    else
+      inputs.sidra.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # Use the system string only for conditional imports (evaluated before pkgs is finalised).
   isLinuxImport = builtins.match ".*-linux" system != null;
   isDarwinImport = builtins.match ".*-darwin" system != null;
@@ -47,7 +60,7 @@ in
       nix-index
       stow
       sops
-      inputs.sidra.packages.${pkgs.stdenv.hostPlatform.system}.default
+      sidraPackage
       yq-go
       yt-dlp
       weechat

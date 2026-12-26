@@ -7,11 +7,24 @@
 }:
 let
   colors = config.lib.stylix.colors or { };
+  sidraSource = pkgs.writeText "sidra-linux.nix" (
+    builtins.replaceStrings
+      [ "sha256-K5ZRChpW6Slk39IX4vo4wGqd0D+tAWfgN0nSr+BFQK4=" ]
+      [ "sha256-IziE9W956rVwmXU73qECzgZH/pJyqT4XHEkKv3KBi+0=" ]
+      (builtins.readFile "${inputs.sidra}/nix/linux.nix")
+  );
+  sidraPackage =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      pkgs.callPackage sidraSource {
+        version = (builtins.fromJSON (builtins.readFile "${inputs.sidra}/package.json")).version;
+      }
+    else
+      inputs.sidra.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   programs.sidra = {
     enable = true;
-    package = inputs.sidra.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    package = sidraPackage;
     settings = {
       storefront = "us";
       closeToTray.enabled = true;
